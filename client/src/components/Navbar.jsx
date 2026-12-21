@@ -1,11 +1,13 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import NotificationBell from './NotificationBell';
-import { LogOut, PlusCircle, LayoutDashboard, Menu } from 'lucide-react';
+import { LogOut, PlusCircle, LayoutDashboard, Menu, Sun, Moon } from 'lucide-react';
 
 export default function Navbar({ onToggleSidebar }) {
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -24,28 +26,41 @@ export default function Navbar({ onToggleSidebar }) {
             </button>
           )}
 
-          <Link to="/" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+          <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', textDecoration: 'none' }}>
             <div style={{
               background: 'linear-gradient(135deg, var(--primary-600), var(--primary-900))',
               color: 'white',
               width: '38px',
               height: '38px',
-              borderRadius: '10px',
+              borderRadius: '11px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               fontWeight: 800,
-              fontSize: '1.2rem',
+              fontSize: '1.15rem',
               boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
               flexShrink: 0
             }}>
               C
+            </div>
+            <div className="navbar-brand-text">
+              <span className="navbar-brand-title">Complaint Box</span>
+              <span className="navbar-brand-sub">Campus Support Portal</span>
             </div>
           </Link>
         </div>
 
         {/* Right: Navigation Actions & Profile Bar */}
         <div className="navbar-actions">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="btn-theme-toggle"
+            aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {theme === 'dark' ? <Sun size={18} color="#fbbf24" /> : <Moon size={18} />}
+          </button>
           {user ? (
             <>
               {user.role === 'student' ? (
