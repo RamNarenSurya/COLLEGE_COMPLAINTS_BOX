@@ -4,19 +4,20 @@ import { api } from '../services/api';
 import StatusBadge from '../components/StatusBadge';
 import PriorityBadge from '../components/PriorityBadge';
 import Timeline from '../components/Timeline';
+import AttachmentPreview from '../components/AttachmentPreview';
 import { 
   ArrowLeft, 
   MapPin, 
   UserCheck, 
   Building, 
   FileText, 
-  Download, 
   CheckCircle, 
   MessageSquare,
-  Wrench,
-  Shield,
   Star,
-  Send
+  Send,
+  Upload,
+  File,
+  X
 } from 'lucide-react';
 
 export default function AdminComplaintDetail() {
@@ -38,10 +39,22 @@ export default function AdminComplaintDetail() {
   // Resolution Modal Form
   const [resolutionDesc, setResolutionDesc] = useState('');
   const [resolvedBy, setResolvedBy] = useState('');
+  const [resolutionFile, setResolutionFile] = useState(null);
+  const [resolutionPreviewUrl, setResolutionPreviewUrl] = useState('');
 
   useEffect(() => {
     loadData();
   }, [id]);
+
+  useEffect(() => {
+    if (!resolutionFile || !resolutionFile.type?.startsWith('image/')) {
+      setResolutionPreviewUrl('');
+      return;
+    }
+    const url = URL.createObjectURL(resolutionFile);
+    setResolutionPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [resolutionFile]);
 
   async function loadData() {
     try {
@@ -154,11 +167,19 @@ export default function AdminComplaintDetail() {
     if (!resolutionDesc.trim()) return;
     setActionLoading(true);
     try {
-      await api.addResolution(id, {
-        description: resolutionDesc,
-        resolved_by: resolvedBy
-      });
+      const formData = new FormData();
+      formData.append('description', resolutionDesc);
+      if (resolvedBy.trim()) {
+        formData.append('resolved_by', resolvedBy.trim());
+      }
+      if (resolutionFile) {
+        formData.append('attachment', resolutionFile);
+      }
+
+      await api.addResolution(id, formData);
       setResolutionDesc('');
+      setResolvedBy('');
+      setResolutionFile(null);
       await loadData();
     } catch (err) {
       alert('Failed to save resolution: ' + err.message);
@@ -270,25 +291,15 @@ export default function AdminComplaintDetail() {
                 <h4 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '0.75rem' }}>
                   Submitted Files ({attachments.length})
                 </h4>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                   {attachments.map(att => (
-                    <div key={att.id} style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.65rem 0.85rem',
-                      background: 'var(--info-box-bg)',
-                      border: '1px solid var(--info-box-border)',
-                      borderRadius: 'var(--radius-sm)'
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <FileText size={18} color="var(--primary-500)" />
-                        <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-main)' }}>{att.file_name}</span>
-                      </div>
-                      <a href={att.file_url} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-                        <Download size={14} /> Open File
-                      </a>
-                    </div>
+                    <AttachmentPreview
+                      key={att.id}
+                      fileUrl={att.file_url}
+                      fileName={att.file_name}
+                      fileType={att.file_type}
+                      fileSize={att.file_size}
+                    />
                   ))}
                 </div>
               </div>
@@ -302,13 +313,23 @@ export default function AdminComplaintDetail() {
             </h3>
 
             {resolution ? (
-              <div style={{ background: '#ecfdf5', padding: '1rem', borderRadius: 'var(--radius-sm)', border: '1px solid #a7f3d0' }}>
-                <div style={{ fontSize: '0.85rem', color: '#047857', fontWeight: 700 }}>
-                  Resolved By: {resolution.resolved_by} on {new Date(resolution.resolved_at).toLocaleString()}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                <div style={{ background: '#ecfdf5', padding: '1rem', borderRadius: 'var(--radius-sm)', border: '1px solid #a7f3d0' }}>
+                  <div style={{ fontSize: '0.85rem', color: '#047857', fontWeight: 700 }}>
+                    Resolved By: {resolution.resolved_by} on {new Date(resolution.resolved_at).toLocaleString()}
+                  </div>
+                  <p style={{ marginTop: '0.4rem', fontSize: '0.95rem', color: '#064e3b', marginBottom: 0 }}>
+                    {resolution.description}
+                  </p>
                 </div>
-                <p style={{ marginTop: '0.4rem', fontSize: '0.95rem', color: '#064e3b' }}>
-                  {resolution.description}
-                </p>
+
+                {resolution.attachment_url && (
+                  <AttachmentPreview
+                    fileUrl={resolution.attachment_url}
+                    fileName="Fixed Proof Attachment"
+                    label="After-Fix Proof"
+                  />
+                )}
               </div>
             ) : (
               <form onSubmit={handleAddResolution}>
@@ -332,6 +353,66 @@ export default function AdminComplaintDetail() {
                     value={resolvedBy}
                     onChange={(e) => setResolvedBy(e.target.value)}
                   />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Fixed Proof Photo / Document (Optional)</label>
+                  <div style={{
+                    border: '2px dashed var(--input-border)',
+                    borderRadius: 'var(--radius-sm)',
+                    padding: '1rem',
+                    textAlign: 'center',
+                    background: 'var(--info-box-bg)'
+                  }}>
+                    {!resolutionFile ? (
+                      <label style={{ cursor: 'pointer', display: 'block' }}>
+                        <Upload size={24} color="#059669" style={{ marginBottom: '0.35rem' }} />
+                        <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-main)' }}>
+                          Click to upload after-fix proof photo or PDF
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                          JPG, PNG, WEBP, PDF up to 10MB
+                        </div>
+                        <input
+                          type="file"
+                          accept="image/*,application/pdf"
+                          onChange={(e) => {
+                            const selected = e.target.files?.[0];
+                            if (!selected) return;
+                            if (selected.size > 10 * 1024 * 1024) {
+                              alert('File size must be under 10MB.');
+                              return;
+                            }
+                            setResolutionFile(selected);
+                          }}
+                          style={{ display: 'none' }}
+                        />
+                      </label>
+                    ) : (
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--bg-card)', padding: '0.6rem 0.85rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--info-box-border)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                            <File size={17} color="#059669" style={{ flexShrink: 0 }} />
+                            <span style={{ fontSize: '0.85rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {resolutionFile.name}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setResolutionFile(null)}
+                            style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+                        {resolutionPreviewUrl && (
+                          <div className="upload-live-preview">
+                            <img src={resolutionPreviewUrl} alt={resolutionFile.name} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <button type="submit" className="btn btn-success" disabled={actionLoading}>

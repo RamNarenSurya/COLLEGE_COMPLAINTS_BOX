@@ -313,6 +313,19 @@ async function initDB() {
     )
   `);
 
+  // Durable Attachment Storage Fallback Table (used in production when Supabase Storage is not configured)
+  await run(`
+    CREATE TABLE IF NOT EXISTS stored_files (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      storage_key TEXT UNIQUE NOT NULL,
+      file_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      file_size INTEGER,
+      content_base64 TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
   // Seed default data if empty
   // Seed default data if empty or ensure required departments exist
   await seedDatabase();
@@ -454,6 +467,15 @@ async function initPostgresDB() {
       is_read INTEGER DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`,
+    `CREATE TABLE IF NOT EXISTS stored_files (
+      id SERIAL PRIMARY KEY,
+      storage_key TEXT UNIQUE NOT NULL,
+      file_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      file_size INTEGER,
+      content_base64 TEXT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS notif_email INTEGER DEFAULT 1`,
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS notif_status INTEGER DEFAULT 1`
   ];
@@ -474,7 +496,8 @@ async function initPostgresDB() {
     'login_logs',
     'registration_logs',
     'user_profile_history',
-    'notifications'
+    'notifications',
+    'stored_files'
   ];
 
   for (const table of idTables) {

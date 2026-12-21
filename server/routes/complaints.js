@@ -1,51 +1,10 @@
 const express = require('express');
-const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
 const { get, run, all } = require('../db');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { notifyAdmins } = require('../utils/notifications');
+const { upload, saveUploadedFile } = require('../utils/storage');
 
 const router = express.Router();
-
-// Setup Multer for file uploads
-const uploadDir = path.resolve(__dirname, '../uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    const ext = path.extname(file.originalname);
-    cb(null, 'attachment-' + uniqueSuffix + ext);
-  }
-});
-
-const ALLOWED_MIME_TYPES = new Set([
-  'image/jpeg',
-  'image/jpg',
-  'image/png',
-  'image/webp',
-  'application/pdf'
-]);
-
-const upload = multer({
-  storage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
-  fileFilter: (req, file, cb) => {
-    if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
-      cb(null, true);
-    } else {
-      const err = new Error('Only JPG, PNG, WEBP, and PDF files are allowed.');
-      err.statusCode = 400;
-      cb(err);
-    }
-  }
-});
 
 // Helper to generate unique complaint ID: CMP-2026-XXXX
 async function generateComplaintNumber() {
@@ -91,11 +50,11 @@ router.post('/', authenticateToken, requireRole('student'), upload.single('attac
 
     // Handle file attachment if uploaded
     if (req.file) {
-      const file_url = `/uploads/${req.file.filename}`;
+      const saved = await saveUploadedFile(req.file, 'complaints');
       await run(
         `INSERT INTO complaint_attachments (complaint_id, file_name, file_url, file_type, file_size)
          VALUES (?, ?, ?, ?, ?)`,
-        [complaintId, req.file.originalname, file_url, req.file.mimetype, req.file.size]
+        [complaintId, req.file.originalname, saved.fileUrl, req.file.mimetype, req.file.size]
       );
     }
 
@@ -228,11 +187,11 @@ router.put('/:id', authenticateToken, requireRole('student'), upload.single('att
 
     // Handle new file attachment if uploaded
     if (req.file) {
-      const file_url = `/uploads/${req.file.filename}`;
+      const saved = await saveUploadedFile(req.file, 'complaints');
       await run(
         `INSERT INTO complaint_attachments (complaint_id, file_name, file_url, file_type, file_size)
          VALUES (?, ?, ?, ?, ?)`,
-        [complaintId, req.file.originalname, file_url, req.file.mimetype, req.file.size]
+        [complaintId, req.file.originalname, saved.fileUrl, req.file.mimetype, req.file.size]
       );
     }
 

@@ -103,7 +103,10 @@ export const api = {
   assignStaff: (id, assigned_staff_id) => request(`/admin/complaints/${id}/staff`, { method: 'PATCH', body: JSON.stringify({ assigned_staff_id }) }),
   updatePriority: (id, priority) => request(`/admin/complaints/${id}/priority`, { method: 'PATCH', body: JSON.stringify({ priority }) }),
   addAdminComment: (id, comment) => request(`/admin/complaints/${id}/comments`, { method: 'POST', body: JSON.stringify({ comment }) }),
-  addResolution: (id, resolutionData) => request(`/admin/complaints/${id}/resolution`, { method: 'POST', body: JSON.stringify(resolutionData) }),
+  addResolution: (id, resolutionData) => request(`/admin/complaints/${id}/resolution`, {
+    method: 'POST',
+    body: resolutionData instanceof FormData ? resolutionData : JSON.stringify(resolutionData)
+  }),
   getStatistics: () => request('/admin/statistics'),
   getLoginHistory: () => request('/admin/login-history'),
   getRegistrationHistory: () => request('/admin/registration-history'),

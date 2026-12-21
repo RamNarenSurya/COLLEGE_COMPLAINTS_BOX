@@ -2,6 +2,7 @@ const express = require('express');
 const { get, run, all } = require('../db');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { createNotification } = require('../utils/notifications');
+const { upload, saveUploadedFile } = require('../utils/storage');
 
 const router = express.Router();
 
@@ -339,8 +340,8 @@ router.post('/complaints/:id/comments', async (req, res) => {
   }
 });
 
-// 8. Add Resolution
-router.post('/complaints/:id/resolution', async (req, res) => {
+// 8. Add Resolution (supports optional fixed proof photo/PDF via multipart/form-data)
+router.post('/complaints/:id/resolution', upload.single('attachment'), async (req, res) => {
   try {
     const complaintId = req.params.id;
     const { description, resolved_by, attachment_url } = req.body;
@@ -354,19 +355,25 @@ router.post('/complaints/:id/resolution', async (req, res) => {
       return res.status(404).json({ error: 'Complaint not found.' });
     }
 
-    const resolver = resolved_by || req.user.name;
+    let finalAttachmentUrl = attachment_url || null;
+    if (req.file) {
+      const saved = await saveUploadedFile(req.file, 'resolutions');
+      finalAttachmentUrl = saved.fileUrl;
+    }
+
+    const resolver = (resolved_by && resolved_by.trim()) || req.user.name;
 
     // Insert or Replace Resolution record
     const existing = await get(`SELECT id FROM resolutions WHERE complaint_id = ?`, [complaintId]);
     if (existing) {
       await run(
-        `UPDATE resolutions SET resolved_by = ?, description = ?, attachment_url = ?, resolved_at = CURRENT_TIMESTAMP WHERE complaint_id = ?`,
-        [resolver, description, attachment_url || null, complaintId]
+        `UPDATE resolutions SET resolved_by = ?, description = ?, attachment_url = COALESCE(?, attachment_url), resolved_at = CURRENT_TIMESTAMP WHERE complaint_id = ?`,
+        [resolver, description.trim(), finalAttachmentUrl, complaintId]
       );
     } else {
       await run(
         `INSERT INTO resolutions (complaint_id, resolved_by, description, attachment_url) VALUES (?, ?, ?, ?)`,
-        [complaintId, resolver, description, attachment_url || null]
+        [complaintId, resolver, description.trim(), finalAttachmentUrl]
       );
     }
 
@@ -379,19 +386,22 @@ router.post('/complaints/:id/resolution', async (req, res) => {
     await run(
       `INSERT INTO complaint_updates (complaint_id, user_id, user_name, user_role, status, comment)
        VALUES (?, ?, ?, 'admin', 'Resolved', ?)`,
-      [complaintId, req.user.id, req.user.name, `Resolution added: ${description}`]
+      [complaintId, req.user.id, req.user.name, `Resolution added: ${description.trim()}${finalAttachmentUrl ? ' (Fixed proof attached)' : ''}`]
     );
 
     await createNotification({
       userId: complaint.student_id,
       complaintId: Number(complaintId),
       title: `Issue Resolved (#${complaint.complaint_number})`,
-      message: `Resolved by ${resolver}. Please review and accept or reopen the ticket.`,
+      message: `Resolved by ${resolver}${finalAttachmentUrl ? ' with fixed proof photo/file' : ''}. Please review and accept or reopen the ticket.`,
       type: 'success',
       link: `/student/complaints/${complaintId}`
     });
 
-    res.json({ message: 'Resolution saved and complaint marked as Resolved.' });
+    res.json({
+      message: 'Resolution saved and complaint marked as Resolved.',
+      attachment_url: finalAttachmentUrl
+    });
   } catch (err) {
     console.error('Add resolution error:', err);
     res.status(500).json({ error: 'Failed to add resolution.' });

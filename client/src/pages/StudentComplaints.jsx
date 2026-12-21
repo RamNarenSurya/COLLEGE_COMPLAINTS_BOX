@@ -21,11 +21,22 @@ export default function StudentComplaints() {
   const [editLocation, setEditLocation] = useState('');
   const [editPriority, setEditPriority] = useState('Medium');
   const [editFile, setEditFile] = useState(null);
+  const [editPreviewUrl, setEditPreviewUrl] = useState('');
   const [editLoading, setEditLoading] = useState(false);
 
   useEffect(() => {
     loadData();
   }, []);
+
+  useEffect(() => {
+    if (!editFile || !editFile.type?.startsWith('image/')) {
+      setEditPreviewUrl('');
+      return;
+    }
+    const url = URL.createObjectURL(editFile);
+    setEditPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [editFile]);
 
   async function loadData() {
     setLoading(true);
@@ -328,8 +339,13 @@ export default function StudentComplaints() {
                   type="file"
                   className="form-control"
                   onChange={(e) => setEditFile(e.target.files[0] || null)}
-                  accept="image/*,.pdf,.doc,.docx"
+                  accept="image/*,application/pdf"
                 />
+                {editPreviewUrl && (
+                  <div className="upload-live-preview">
+                    <img src={editPreviewUrl} alt={editFile?.name || 'Preview'} />
+                  </div>
+                )}
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem' }}>

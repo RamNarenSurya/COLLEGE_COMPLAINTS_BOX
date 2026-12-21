@@ -4,19 +4,16 @@ import { api } from '../services/api';
 import StatusBadge from '../components/StatusBadge';
 import PriorityBadge from '../components/PriorityBadge';
 import Timeline from '../components/Timeline';
+import AttachmentPreview from '../components/AttachmentPreview';
 import { 
   ArrowLeft, 
   MapPin, 
   Calendar, 
   UserCheck, 
   Building, 
-  FileText, 
-  Download, 
   CheckCircle, 
   RefreshCw, 
   Star, 
-  MessageSquare,
-  AlertTriangle,
   Edit,
   Save,
   X
@@ -286,70 +283,76 @@ export default function ComplaintDetail() {
                 <h4 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '0.75rem' }}>
                   Attachments ({attachments.length})
                 </h4>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                   {attachments.map(att => (
-                    <div key={att.id} style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.65rem 0.85rem',
-                      background: 'var(--info-box-bg)',
-                      border: '1px solid var(--info-box-border)',
-                      borderRadius: 'var(--radius-sm)'
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <FileText size={18} color="var(--primary-500)" />
-                        <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-main)' }}>{att.file_name}</span>
-                      </div>
-                      <a href={att.file_url} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-                        <Download size={14} /> View Attachment
-                      </a>
-                    </div>
+                    <AttachmentPreview
+                      key={att.id}
+                      fileUrl={att.file_url}
+                      fileName={att.file_name}
+                      fileType={att.file_type}
+                      fileSize={att.file_size}
+                    />
                   ))}
                 </div>
               </div>
             )}
           </div>
 
-          {/* Student Resolution Confirmation Box (When Resolved) */}
-          {complaint.status === 'Resolved' && (
+          {/* Student Resolution Details & Confirmation Box (Shown when Resolved or Closed with Resolution) */}
+          {(complaint.status === 'Resolved' || (complaint.status === 'Closed' && resolution)) && (
             <div className="card" style={{ background: '#ecfdf5', borderColor: '#a7f3d0' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#047857', marginBottom: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#047857', marginBottom: '0.75rem' }}>
                 <CheckCircle size={22} />
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#047857' }}>Complaint Marked as Resolved</h3>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#047857', margin: 0 }}>
+                  {complaint.status === 'Closed' ? 'Resolution Accepted & Closed' : 'Complaint Marked as Resolved'}
+                </h3>
               </div>
 
               {resolution && (
-                <div style={{ background: 'white', padding: '1rem', borderRadius: 'var(--radius-sm)', border: '1px solid #a7f3d0', marginBottom: '1rem' }}>
-                  <div style={{ fontSize: '0.85rem', color: '#475569', fontWeight: 600 }}>
-                    Resolved By: <strong>{resolution.resolved_by}</strong> on {new Date(resolution.resolved_at).toLocaleDateString()}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: complaint.status === 'Resolved' ? '1rem' : 0 }}>
+                  <div style={{ background: 'white', padding: '1rem', borderRadius: 'var(--radius-sm)', border: '1px solid #a7f3d0' }}>
+                    <div style={{ fontSize: '0.85rem', color: '#475569', fontWeight: 600 }}>
+                      Resolved By: <strong>{resolution.resolved_by}</strong> on {new Date(resolution.resolved_at).toLocaleDateString()}
+                    </div>
+                    <p style={{ marginTop: '0.4rem', fontSize: '0.92rem', color: '#0f172a', fontWeight: 600, marginBottom: 0 }}>
+                      {resolution.description}
+                    </p>
                   </div>
-                  <p style={{ marginTop: '0.4rem', fontSize: '0.92rem', color: '#0f172a', fontWeight: 600 }}>
-                    {resolution.description}
-                  </p>
+
+                  {resolution.attachment_url && (
+                    <AttachmentPreview
+                      fileUrl={resolution.attachment_url}
+                      fileName="Fixed Proof Attachment"
+                      label="After-Fix Proof"
+                    />
+                  )}
                 </div>
               )}
 
-              <p style={{ fontSize: '0.9rem', color: '#064e3b', marginBottom: '1rem' }}>
-                Please confirm whether the issue has been resolved to your satisfaction.
-              </p>
+              {complaint.status === 'Resolved' && (
+                <>
+                  <p style={{ fontSize: '0.9rem', color: '#064e3b', marginBottom: '1rem' }}>
+                    Please confirm whether the issue has been resolved to your satisfaction.
+                  </p>
 
-              <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                <button
-                  onClick={() => handleStudentAction('accept')}
-                  className="btn btn-success"
-                  disabled={actionLoading}
-                >
-                  <CheckCircle size={16} /> Accept Resolution & Close Ticket
-                </button>
-                <button
-                  onClick={() => setShowReopenModal(true)}
-                  className="btn btn-danger"
-                  disabled={actionLoading}
-                >
-                  <RefreshCw size={16} /> Issue Still Exists (Reopen)
-                </button>
-              </div>
+                  <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                    <button
+                      onClick={() => handleStudentAction('accept')}
+                      className="btn btn-success"
+                      disabled={actionLoading}
+                    >
+                      <CheckCircle size={16} /> Accept Resolution & Close Ticket
+                    </button>
+                    <button
+                      onClick={() => setShowReopenModal(true)}
+                      className="btn btn-danger"
+                      disabled={actionLoading}
+                    >
+                      <RefreshCw size={16} /> Issue Still Exists (Reopen)
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
