@@ -4,8 +4,11 @@ const { Client } = require('pg');
 
 function normalizeNeonUrl(url) {
   if (!url) return url;
-  // Automatically strip '-pooler' from hostname to prevent DNS pooler lookup failures
-  return url.replace('-pooler.c-6', '.c-6');
+  // Preserve '-pooler' on Neon c-6 hosts; add it if missing on bare c-6 hosts
+  if (url.includes('.c-6.') && !url.includes('-pooler.c-6.')) {
+    return url.replace('.c-6.', '-pooler.c-6.');
+  }
+  return url;
 }
 
 function getNeonClient() {

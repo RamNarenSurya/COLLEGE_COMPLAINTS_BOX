@@ -4,7 +4,10 @@ const bcrypt = require('bcryptjs');
 const { Pool } = require('pg');
 
 const rawDatabaseUrl = process.env.NEON_DATABASE_URL || process.env.DATABASE_URL;
-const databaseUrl = rawDatabaseUrl ? rawDatabaseUrl.replace('-pooler.c-6', '.c-6') : rawDatabaseUrl;
+const databaseUrl =
+  rawDatabaseUrl && rawDatabaseUrl.includes('.c-6.') && !rawDatabaseUrl.includes('-pooler.c-6.')
+    ? rawDatabaseUrl.replace('.c-6.', '-pooler.c-6.')
+    : rawDatabaseUrl;
 const isProduction =
   process.env.NODE_ENV === 'production' ||
   process.env.RENDER === 'true' ||
