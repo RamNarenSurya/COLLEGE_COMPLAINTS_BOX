@@ -296,6 +296,23 @@ async function initDB() {
     )
   `);
 
+  // In-App Notifications Table
+  await run(`
+    CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      complaint_id INTEGER,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      type TEXT CHECK(type IN ('info', 'success', 'warning', 'critical')) DEFAULT 'info',
+      link TEXT,
+      is_read INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (complaint_id) REFERENCES complaints(id) ON DELETE CASCADE
+    )
+  `);
+
   // Seed default data if empty
   // Seed default data if empty or ensure required departments exist
   await seedDatabase();
@@ -426,6 +443,17 @@ async function initPostgresDB() {
       change_summary TEXT,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`,
+    `CREATE TABLE IF NOT EXISTS notifications (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      complaint_id INTEGER,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      type TEXT CHECK(type IN ('info', 'success', 'warning', 'critical')) DEFAULT 'info',
+      link TEXT,
+      is_read INTEGER DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS notif_email INTEGER DEFAULT 1`,
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS notif_status INTEGER DEFAULT 1`
   ];
@@ -445,7 +473,8 @@ async function initPostgresDB() {
     'feedback',
     'login_logs',
     'registration_logs',
-    'user_profile_history'
+    'user_profile_history',
+    'notifications'
   ];
 
   for (const table of idTables) {

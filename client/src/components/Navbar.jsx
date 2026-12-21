@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import NotificationBell from './NotificationBell';
 import { LogOut, PlusCircle, LayoutDashboard, Menu } from 'lucide-react';
 
 export default function Navbar({ onToggleSidebar }) {
@@ -65,6 +66,8 @@ export default function Navbar({ onToggleSidebar }) {
               )}
 
               <div className="user-profile-bar">
+                <NotificationBell />
+
                 {/* Profile Avatar */}
                 <div className="user-avatar-hide-mobile" style={{
                   width: '34px',

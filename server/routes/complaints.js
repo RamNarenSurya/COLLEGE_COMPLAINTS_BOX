@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { get, run, all } = require('../db');
 const { authenticateToken, requireRole } = require('../middleware/auth');
+const { notifyAdmins } = require('../utils/notifications');
 
 const router = express.Router();
 
@@ -106,6 +107,14 @@ router.post('/', authenticateToken, requireRole('student'), upload.single('attac
     );
 
     const newComplaint = await get(`SELECT * FROM complaints WHERE id = ?`, [complaintId]);
+
+    await notifyAdmins({
+      complaintId,
+      title: `New ${assignedPriority} Complaint (#${complaint_number})`,
+      message: `${req.user.name}: ${title.trim()} (${location.trim()})`,
+      type: assignedPriority === 'Critical' ? 'critical' : 'info',
+      link: `/admin/complaints/${complaintId}`
+    });
 
     res.status(201).json({
       message: 'Complaint submitted successfully',
@@ -236,6 +245,14 @@ router.put('/:id', authenticateToken, requireRole('student'), upload.single('att
 
     const updatedComplaint = await get(`SELECT * FROM complaints WHERE id = ?`, [complaintId]);
 
+    await notifyAdmins({
+      complaintId: Number(complaintId),
+      title: `Ticket #${complaint.complaint_number} Edited`,
+      message: `${req.user.name} updated issue details for "${updatedTitle}".`,
+      type: 'info',
+      link: `/admin/complaints/${complaintId}`
+    });
+
     res.json({
       message: 'Complaint updated successfully',
       complaint: updatedComplaint
@@ -284,6 +301,17 @@ router.patch('/:id', authenticateToken, requireRole('student'), async (req, res)
     );
 
     const updated = await get(`SELECT * FROM complaints WHERE id = ?`, [complaintId]);
+
+    await notifyAdmins({
+      complaintId: Number(complaintId),
+      title: action === 'accept'
+        ? `Ticket #${complaint.complaint_number} Closed by Student`
+        : `Ticket #${complaint.complaint_number} Reopened`,
+      message: `${req.user.name}: ${updateComment}`,
+      type: action === 'accept' ? 'success' : 'warning',
+      link: `/admin/complaints/${complaintId}`
+    });
+
     res.json({ message: 'Complaint status updated', complaint: updated });
   } catch (err) {
     console.error('Update complaint status error:', err);
@@ -320,6 +348,14 @@ router.post('/:id/feedback', authenticateToken, requireRole('student'), async (r
       `INSERT INTO feedback (complaint_id, student_id, rating, comment) VALUES (?, ?, ?, ?)`,
       [complaintId, req.user.id, rating, comment || '']
     );
+
+    await notifyAdmins({
+      complaintId: Number(complaintId),
+      title: `New ${rating}★ Feedback (#${complaint.complaint_number})`,
+      message: `${req.user.name} rated this resolution ${rating}/5${comment ? `: "${comment.trim().slice(0, 100)}"` : '.'}`,
+      type: 'success',
+      link: `/admin/complaints/${complaintId}`
+    });
 
     res.status(201).json({ message: 'Feedback submitted successfully.' });
   } catch (err) {

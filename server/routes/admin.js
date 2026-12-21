@@ -1,6 +1,7 @@
 const express = require('express');
 const { get, run, all } = require('../db');
 const { authenticateToken, requireRole } = require('../middleware/auth');
+const { createNotification } = require('../utils/notifications');
 
 const router = express.Router();
 
@@ -145,6 +146,16 @@ router.patch('/complaints/:id/status', async (req, res) => {
     );
 
     const updated = await get(`SELECT * FROM complaints WHERE id = ?`, [complaintId]);
+
+    await createNotification({
+      userId: complaint.student_id,
+      complaintId: Number(complaintId),
+      title: `Ticket #${complaint.complaint_number} Status Updated`,
+      message: `Status changed to ${status}. ${updateComment}`,
+      type: ['Resolved', 'Closed'].includes(status) ? 'success' : 'info',
+      link: `/student/complaints/${complaintId}`
+    });
+
     res.json({ message: 'Status updated successfully', complaint: updated });
   } catch (err) {
     console.error('Update status error:', err);
@@ -186,6 +197,15 @@ router.patch('/complaints/:id/department', async (req, res) => {
       [complaintId, req.user.id, req.user.name, newStatus, comment]
     );
 
+    await createNotification({
+      userId: complaint.student_id,
+      complaintId: Number(complaintId),
+      title: `Department Assigned (#${complaint.complaint_number})`,
+      message: `Your ticket has been routed to ${dept.name}.`,
+      type: 'info',
+      link: `/student/complaints/${complaintId}`
+    });
+
     res.json({ message: 'Department assigned successfully.' });
   } catch (err) {
     console.error('Assign department error:', err);
@@ -226,6 +246,15 @@ router.patch('/complaints/:id/staff', async (req, res) => {
       [complaintId, req.user.id, req.user.name, newStatus, comment]
     );
 
+    await createNotification({
+      userId: complaint.student_id,
+      complaintId: Number(complaintId),
+      title: `Staff Assigned (#${complaint.complaint_number})`,
+      message: `${staffMember.name} (${staffMember.role}) is now assigned to your ticket.`,
+      type: 'info',
+      link: `/student/complaints/${complaintId}`
+    });
+
     res.json({ message: 'Staff assigned successfully.' });
   } catch (err) {
     console.error('Assign staff error:', err);
@@ -244,13 +273,27 @@ router.patch('/complaints/:id/priority', async (req, res) => {
       return res.status(400).json({ error: 'Invalid priority.' });
     }
 
+    const complaint = await get(`SELECT id, student_id, complaint_number, status FROM complaints WHERE id = ?`, [complaintId]);
+    if (!complaint) {
+      return res.status(404).json({ error: 'Complaint not found.' });
+    }
+
     await run(`UPDATE complaints SET priority = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, [priority, complaintId]);
 
     await run(
       `INSERT INTO complaint_updates (complaint_id, user_id, user_name, user_role, status, comment)
-       VALUES (?, ?, ?, 'admin', (SELECT status FROM complaints WHERE id = ?), ?)`,
-      [complaintId, req.user.id, req.user.name, complaintId, `Priority updated to ${priority}.`]
+       VALUES (?, ?, ?, 'admin', ?, ?)`,
+      [complaintId, req.user.id, req.user.name, complaint.status, `Priority updated to ${priority}.`]
     );
+
+    await createNotification({
+      userId: complaint.student_id,
+      complaintId: Number(complaintId),
+      title: `Priority Changed (#${complaint.complaint_number})`,
+      message: `Ticket priority was updated to ${priority}.`,
+      type: priority === 'Critical' ? 'critical' : 'warning',
+      link: `/student/complaints/${complaintId}`
+    });
 
     res.json({ message: 'Priority updated successfully.' });
   } catch (err) {
@@ -269,7 +312,7 @@ router.post('/complaints/:id/comments', async (req, res) => {
       return res.status(400).json({ error: 'Comment content cannot be empty.' });
     }
 
-    const complaint = await get(`SELECT status FROM complaints WHERE id = ?`, [complaintId]);
+    const complaint = await get(`SELECT status, student_id, complaint_number FROM complaints WHERE id = ?`, [complaintId]);
     if (!complaint) {
       return res.status(404).json({ error: 'Complaint not found.' });
     }
@@ -279,6 +322,15 @@ router.post('/complaints/:id/comments', async (req, res) => {
        VALUES (?, ?, ?, 'admin', ?, ?)`,
       [complaintId, req.user.id, req.user.name, complaint.status, comment]
     );
+
+    await createNotification({
+      userId: complaint.student_id,
+      complaintId: Number(complaintId),
+      title: `Admin Update on #${complaint.complaint_number}`,
+      message: comment.trim().slice(0, 140),
+      type: 'info',
+      link: `/student/complaints/${complaintId}`
+    });
 
     res.status(201).json({ message: 'Comment added successfully.' });
   } catch (err) {
@@ -329,6 +381,15 @@ router.post('/complaints/:id/resolution', async (req, res) => {
        VALUES (?, ?, ?, 'admin', 'Resolved', ?)`,
       [complaintId, req.user.id, req.user.name, `Resolution added: ${description}`]
     );
+
+    await createNotification({
+      userId: complaint.student_id,
+      complaintId: Number(complaintId),
+      title: `Issue Resolved (#${complaint.complaint_number})`,
+      message: `Resolved by ${resolver}. Please review and accept or reopen the ticket.`,
+      type: 'success',
+      link: `/student/complaints/${complaintId}`
+    });
 
     res.json({ message: 'Resolution saved and complaint marked as Resolved.' });
   } catch (err) {

@@ -124,5 +124,12 @@ export const api = {
   },
   createStaff: (staffData) => request('/staff', { method: 'POST', body: JSON.stringify(staffData) }),
   updateStaff: (id, staffData) => request(`/staff/${id}`, { method: 'PATCH', body: JSON.stringify(staffData) }),
-  deleteStaff: (id) => request(`/staff/${id}`, { method: 'DELETE' })
+  deleteStaff: (id) => request(`/staff/${id}`, { method: 'DELETE' }),
+
+  // In-App Notifications
+  getNotifications: () => request('/notifications'),
+  markNotificationRead: (id) => request(`/notifications/${id}/read`, { method: 'PATCH' }),
+  markAllNotificationsRead: () => request('/notifications/read-all', { method: 'PATCH' }),
+  deleteNotification: (id) => request(`/notifications/${id}`, { method: 'DELETE' }),
+  clearAllNotifications: () => request('/notifications', { method: 'DELETE' })
 };
