@@ -239,9 +239,9 @@ async function saveLoginToNeon(user, ipAddress = '', userAgent = '') {
 }
 
 /**
- * Fetch a single user by email from Neon DB (used as fallback if local SQLite DB was reset)
+ * Fetch a single user by email or student Roll/ID from Neon DB (used as fallback if local SQLite DB was reset)
  */
-async function getUserFromNeonByEmail(email) {
+async function getUserFromNeonByEmail(identifier) {
   const client = getNeonClient();
   if (!client) return null;
 
@@ -252,8 +252,8 @@ async function getUserFromNeonByEmail(email) {
       `SELECT id, name, student_id, email, password_hash, role, department_id, year, phone,
               COALESCE(notif_email, 1) as notif_email, COALESCE(notif_status, 1) as notif_status,
               created_at, updated_at
-       FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
-      [String(email).trim()]
+       FROM users WHERE LOWER(email) = LOWER($1) OR LOWER(student_id) = LOWER($1) LIMIT 1`,
+      [String(identifier).trim()]
     );
     return res.rows[0] || null;
   } catch (err) {

@@ -43,7 +43,7 @@ export default function Login() {
             System Login
           </h2>
           <p style={{ color: '#dbeafe', fontSize: '0.88rem', margin: 0 }}>
-            Sign in with your college email to access your portal
+            Sign in with your college email or Student Roll/ID
           </p>
         </div>
 
@@ -69,18 +69,19 @@ export default function Login() {
 
           <form onSubmit={handleSubmit}>
             <div className="form-group">
-              <label className="form-label">College Email ID</label>
+              <label className="form-label">College Email ID or Student Roll/ID</label>
               <div className="input-icon-wrap">
                 <Mail size={17} className="input-icon-left" />
                 <input
-                  type="email"
+                  type="text"
+                  autoComplete="username"
                   className="form-control input-with-icon"
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Enter your college email ID"
+                  placeholder="Enter email or Student Roll/ID (e.g. 24G01A05D8)"
                   required
                 />
               </div>

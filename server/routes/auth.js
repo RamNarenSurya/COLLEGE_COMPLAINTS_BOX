@@ -121,22 +121,23 @@ router.post('/register', async (req, res) => {
   }
 });
 
-// Login (Student or Admin - accepts College Email ID)
+// Login (Student or Admin - accepts College Email ID or Student Roll/ID)
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, identifier: rawIdentifier, password } = req.body;
+    const loginInput = rawIdentifier !== undefined ? rawIdentifier : email;
 
-    if (!email || !password) {
-      return res.status(400).json({ error: 'College email ID and password are required.' });
+    if (!loginInput || !password) {
+      return res.status(400).json({ error: 'College email ID or Student Roll/ID and password are required.' });
     }
 
-    const identifier = String(email).trim().toLowerCase();
+    const identifier = String(loginInput).trim().toLowerCase();
     const cleanPassword = String(password).trim();
 
-    // Query supports logging in via College Email ID only (case-insensitive)
+    // Query supports logging in via College Email ID or Student Roll/ID (case-insensitive)
     let user = await get(
-      `SELECT * FROM users WHERE LOWER(email) = ?`,
-      [identifier]
+      `SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(student_id) = ?`,
+      [identifier, identifier]
     );
 
     let isMatch = user && user.password_hash
@@ -146,45 +147,56 @@ router.post('/login', async (req, res) => {
     // Fallback to Neon Cloud DB if running on SQLite and user is missing or password was updated in cloud
     if (!isPostgres() && (!user || !isMatch) && typeof getUserFromNeonByEmail === 'function') {
       const neonUser = await getUserFromNeonByEmail(identifier);
-      if (neonUser && neonUser.password_hash) {
-        const neonMatch = await bcrypt.compare(cleanPassword, neonUser.password_hash);
-        if (neonMatch) {
-          isMatch = true;
-          if (!user) {
-            try {
-              const insertRes = await run(
-                `INSERT INTO users (name, student_id, email, password_hash, role, department_id, year, phone, notif_email, notif_status)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                [
-                  neonUser.name,
-                  neonUser.student_id || null,
-                  neonUser.email,
-                  neonUser.password_hash,
-                  neonUser.role || 'student',
-                  neonUser.department_id || null,
-                  neonUser.year || null,
-                  neonUser.phone || null,
-                  neonUser.notif_email !== undefined ? neonUser.notif_email : 1,
-                  neonUser.notif_status !== undefined ? neonUser.notif_status : 1
-                ]
-              );
-              user = await get(`SELECT * FROM users WHERE id = ?`, [insertRes.lastID]);
-            } catch (restoreErr) {
-              user = neonUser;
+      if (neonUser) {
+        if (!user) user = neonUser;
+        if (neonUser.password_hash) {
+          const neonMatch = await bcrypt.compare(cleanPassword, neonUser.password_hash);
+          if (neonMatch) {
+            isMatch = true;
+            if (!user.id || user === neonUser) {
+              try {
+                const insertRes = await run(
+                  `INSERT INTO users (name, student_id, email, password_hash, role, department_id, year, phone, notif_email, notif_status)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                  [
+                    neonUser.name,
+                    neonUser.student_id || null,
+                    neonUser.email,
+                    neonUser.password_hash,
+                    neonUser.role || 'student',
+                    neonUser.department_id || null,
+                    neonUser.year || null,
+                    neonUser.phone || null,
+                    neonUser.notif_email !== undefined ? neonUser.notif_email : 1,
+                    neonUser.notif_status !== undefined ? neonUser.notif_status : 1
+                  ]
+                );
+                user = await get(`SELECT * FROM users WHERE id = ?`, [insertRes.lastID]);
+              } catch (restoreErr) {
+                user = neonUser;
+              }
+            } else {
+              await run(
+                `UPDATE users SET name = ?, password_hash = ?, phone = ?, department_id = ?, year = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+                [neonUser.name, neonUser.password_hash, neonUser.phone || user.phone, neonUser.department_id || user.department_id, neonUser.year || user.year, user.id]
+              ).catch(() => {});
+              user = (await get(`SELECT * FROM users WHERE id = ?`, [user.id])) || neonUser;
             }
-          } else {
-            await run(
-              `UPDATE users SET name = ?, password_hash = ?, phone = ?, department_id = ?, year = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-              [neonUser.name, neonUser.password_hash, neonUser.phone || user.phone, neonUser.department_id || user.department_id, neonUser.year || user.year, user.id]
-            ).catch(() => {});
-            user = (await get(`SELECT * FROM users WHERE id = ?`, [user.id])) || neonUser;
           }
         }
       }
     }
 
-    if (!user || !isMatch) {
-      return res.status(401).json({ error: 'Invalid credentials.' });
+    if (!user) {
+      return res.status(401).json({
+        error: 'No account found with that email or Student Roll/ID. Please check the email you used to register, or sign in with your Student Roll/ID.'
+      });
+    }
+
+    if (!isMatch) {
+      return res.status(401).json({
+        error: 'Incorrect password. Please check your password (and Caps Lock) and try again.'
+      });
     }
 
     // Get department name if applicable
